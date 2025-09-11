@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Play, RotateCcw, Database } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Textarea } from '../ui/textarea';
-import { executeQuery, validateQuery, QueryResult } from '../../utils/sqlEngine';
+import { apiClient, QueryResult } from '../../utils/apiClient';
 
 interface SQLConsoleProps {
   expectedQuery: string;
@@ -24,21 +24,25 @@ export function SQLConsole({ expectedQuery, tableName, onQuerySuccess, onQueryEr
 
     setIsExecuting(true);
     
-    // Simular tiempo de procesamiento
-    await new Promise(resolve => setTimeout(resolve, 800));
-    
-    const queryResult = executeQuery(query);
-    setResult(queryResult);
-    
-    if (queryResult.success) {
-      const isCorrect = validateQuery(query, expectedQuery);
-      if (isCorrect) {
-        onQuerySuccess();
+    try {
+      // Ejecutar consulta en el backend real
+      const queryResult = await apiClient.executeQuery(query);
+      setResult(queryResult);
+      
+      if (queryResult.success) {
+        // Validar consulta con el backend
+        const validationResult = await apiClient.validateQuery(query, expectedQuery);
+        
+        if (validationResult.success && validationResult.isValid) {
+          onQuerySuccess();
+        } else {
+          onQueryError('La consulta es válida pero no es la respuesta esperada para este reto. Revisa las pistas.');
+        }
       } else {
-        onQueryError('La consulta es válida pero no es la respuesta esperada para este reto. Revisa las pistas.');
+        onQueryError(queryResult.error || 'Error al ejecutar la consulta');
       }
-    } else {
-      onQueryError(queryResult.error || 'Error al ejecutar la consulta');
+    } catch (error) {
+      onQueryError('Error de conexión con el servidor. Asegúrate de que el backend esté ejecutándose.');
     }
     
     setIsExecuting(false);

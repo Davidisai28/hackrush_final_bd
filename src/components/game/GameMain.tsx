@@ -4,6 +4,7 @@ import { GameHeader } from './GameHeader';
 import { Sidebar } from './Sidebar';
 import { ScenarioDisplay } from './ScenarioDisplay';
 import { SQLConsole } from './SQLConsole';
+import { LevelTransition } from './LevelTransition';
 import { gameLevels, difficultySettings } from '../../data/gameData';
 
 interface GameMainProps {
@@ -22,6 +23,8 @@ export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
   const [startTime] = useState(Date.now());
   const [isTimerActive, setIsTimerActive] = useState(true);
   const [timeLeft, setTimeLeft] = useState(difficultySettings[difficulty].timeLimit);
+  const [showLevelTransition, setShowLevelTransition] = useState(false);
+  const [nextLevel, setNextLevel] = useState<typeof gameLevels[0] | null>(null);
 
   // Obtener nivel y reto actuales
   const currentLevel = gameLevels[currentLevelIndex];
@@ -73,16 +76,14 @@ export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
         // Resetear temporizador para el nuevo reto
         setTimeLeft(difficultySettings[difficulty].timeLimit);
       } else if (currentLevelIndex < gameLevels.length - 1) {
-        // Siguiente nivel
-        setCurrentLevelIndex(prev => prev + 1);
-        setCurrentChallengeIndex(0);
-        setUsedHints([]); // Limpiar pistas para el nuevo nivel
-        // Resetear temporizador para el nuevo nivel
-        setTimeLeft(difficultySettings[difficulty].timeLimit);
+        // Siguiente nivel con transición animada
+        const newLevel = gameLevels[currentLevelIndex + 1];
+        setNextLevel(newLevel);
+        setShowLevelTransition(true);
         
         toast({
           title: `¡Nivel ${currentLevelIndex + 1} completado!`,
-          description: `Entrando al ${gameLevels[currentLevelIndex + 1].name}...`,
+          description: `Preparando ${newLevel.name}...`,
           variant: "default"
         });
       } else {
@@ -106,6 +107,17 @@ export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
     });
   };
 
+  const handleLevelTransitionComplete = () => {
+    if (nextLevel) {
+      setCurrentLevelIndex(prev => prev + 1);
+      setCurrentChallengeIndex(0);
+      setUsedHints([]);
+      setTimeLeft(difficultySettings[difficulty].timeLimit);
+      setShowLevelTransition(false);
+      setNextLevel(null);
+    }
+  };
+
   return (
     <div className="game-container min-h-screen">
       {/* Header del juego */}
@@ -116,8 +128,8 @@ export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
       />
 
       <div className="flex gap-6 flex-1">
-        {/* Contenido principal */}
-        <main className="flex-1 space-y-6">
+        {/* Contenido principal - Expandido */}
+        <main className="flex-1 space-y-6 max-w-none">
           {/* Display del escenario */}
           <ScenarioDisplay 
             level={currentLevel}
@@ -153,7 +165,7 @@ export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
-              className="absolute w-1 h-1 bg-primary/20 rounded-full"
+              className="absolute w-1 h-1 bg-primary/20 rounded-full animate-float"
               style={{
                 left: `${Math.random() * 100}%`,
                 top: `${Math.random() * 100}%`,
@@ -164,6 +176,14 @@ export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
           ))}
         </div>
       </div>
+
+      {/* Transición de nivel */}
+      {showLevelTransition && nextLevel && (
+        <LevelTransition 
+          newLevel={nextLevel}
+          onTransitionComplete={handleLevelTransitionComplete}
+        />
+      )}
     </div>
   );
 }

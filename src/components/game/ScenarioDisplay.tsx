@@ -23,8 +23,8 @@ export function ScenarioDisplay({ level, challenge }: ScenarioDisplayProps) {
 
   return (
     <div className="mystery-card overflow-hidden">
-      {/* Imagen del Escenario */}
-      <div className="relative h-80 overflow-hidden">
+      {/* Imagen del Escenario - Ampliada */}
+      <div className="relative h-96 lg:h-[500px] overflow-hidden">
         <img 
           src={getScenarioImage(level.id)}
           alt={level.name}
