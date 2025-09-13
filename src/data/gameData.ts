@@ -62,8 +62,12 @@ export interface Level {
   scenario: string;
   description: string;
   challenges: Challenge[];
-  videoPath?: string;
-  imagePath?: string;
+  videos: {
+    intro: string;
+    between: string;
+    outro: string;
+  };
+  scenarioImage: string;
 }
 
 export const gameLevels: Level[] = [
@@ -72,8 +76,12 @@ export const gameLevels: Level[] = [
     name: "La Casa de las Brujas",
     scenario: "Una vieja casa colonial donde ocurrieron eventos traumáticos...",
     description: "Investiga los registros de la casa para descubrir la verdad sobre lo que pasó con la niña.",
-    videoPath: "/videos/casa_brujas.mp4",
-    imagePath: "/images/casa_brujas.jpg",
+    videos: {
+      intro: "/videos/casa_brujas_intro.mp4",
+      between: "/videos/casa_brujas_between.mp4", 
+      outro: "/videos/casa_brujas_outro.mp4"
+    },
+    scenarioImage: "/images/casa_brujas.jpg",
     challenges: [
       {
         id: 1,
@@ -106,8 +114,12 @@ export const gameLevels: Level[] = [
     name: "La Xtabay",
     scenario: "En los bosques de Yucatán, una entidad seduce a los viajeros...",
     description: "Analiza los testimonios para distinguir entre víctimas y sobrevivientes de la Xtabay.",
-    videoPath: "/videos/xtabay.mp4",
-    imagePath: "/images/xtabay.jpg",
+    videos: {
+      intro: "/videos/xtabay_intro.mp4",
+      between: "/videos/xtabay_between.mp4",
+      outro: "/videos/xtabay_outro.mp4"
+    },
+    scenarioImage: "/images/xtabay.jpg",
     challenges: [
       {
         id: 3,
@@ -140,8 +152,12 @@ export const gameLevels: Level[] = [
     name: "Isla de las Muñecas",
     scenario: "Una isla misteriosa llena de muñecas colgadas de los árboles...",
     description: "Investiga las energías de las muñecas para encontrar la protección contra las fuerzas oscuras.",
-    videoPath: "/videos/isla_munecas.mp4",
-    imagePath: "/images/isla_munecas.jpg",
+    videos: {
+      intro: "/videos/isla_munecas_intro.mp4",
+      between: "/videos/isla_munecas_between.mp4",
+      outro: "/videos/isla_munecas_outro.mp4"
+    },
+    scenarioImage: "/images/isla_munecas.jpg",
     challenges: [
       {
         id: 5,
@@ -170,6 +186,9 @@ export const gameLevels: Level[] = [
     ]
   }
 ];
+
+// Video final del juego
+export const finalGameVideo = "/videos/final_game.mp4";
 
 // Configuración de dificultades
 export const difficultySettings = {

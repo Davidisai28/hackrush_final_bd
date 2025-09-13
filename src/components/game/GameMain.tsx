@@ -1,34 +1,52 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../hooks/use-toast';
-import { GameHeader } from './GameHeader';
 import { Sidebar } from './Sidebar';
 import { ScenarioDisplay } from './ScenarioDisplay';
-import { SQLConsole } from './SQLConsole';
-import { LevelTransition } from './LevelTransition';
-import { gameLevels, difficultySettings } from '../../data/gameData';
+import { VideoPlayer } from './VideoPlayer';
+import { ChallengeOverlay } from './ChallengeOverlay';
+import { gameLevels, difficultySettings, finalGameVideo } from '../../data/gameData';
 
 interface GameMainProps {
   onGameComplete: (stats: { totalTime: number; hintsUsed: number; difficulty: string }) => void;
   difficulty: 'easy' | 'medium' | 'hard';
 }
 
+// Estados del flujo por nivel
+type GameState = 
+  | 'intro_video'
+  | 'challenge_1'
+  | 'inter_video'
+  | 'challenge_2'
+  | 'outro_video'
+  | 'level_complete'
+  | 'final_video'
+  | 'game_complete';
+
 export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
   const { toast } = useToast();
   
   // Estado del juego
   const [currentLevelIndex, setCurrentLevelIndex] = useState(0);
-  const [currentChallengeIndex, setCurrentChallengeIndex] = useState(0);
+  const [gameState, setGameState] = useState<GameState>('intro_video');
   const [usedHints, setUsedHints] = useState<number[]>([]);
   const [totalHintsUsed, setTotalHintsUsed] = useState(0);
   const [startTime] = useState(Date.now());
   const [isTimerActive, setIsTimerActive] = useState(true);
   const [timeLeft, setTimeLeft] = useState(difficultySettings[difficulty].timeLimit);
-  const [showLevelTransition, setShowLevelTransition] = useState(false);
-  const [nextLevel, setNextLevel] = useState<typeof gameLevels[0] | null>(null);
 
-  // Obtener nivel y reto actuales
+  // Obtener nivel actual
   const currentLevel = gameLevels[currentLevelIndex];
-  const currentChallenge = currentLevel.challenges[currentChallengeIndex];
+  const currentChallenge = gameState === 'challenge_1' 
+    ? currentLevel.challenges[0] 
+    : currentLevel.challenges[1];
+
+  // Deshabilitar scroll global del documento en modo nivel
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = 'auto';
+    };
+  }, []);
 
   // Manejar fin de tiempo
   const handleTimeUp = useCallback(() => {
@@ -59,6 +77,50 @@ export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
     }
   };
 
+  // Avanzar al siguiente estado
+  const advanceGameState = () => {
+    switch (gameState) {
+      case 'intro_video':
+        setGameState('challenge_1');
+        break;
+      case 'challenge_1':
+        setGameState('inter_video');
+        break;
+      case 'inter_video':
+        setGameState('challenge_2');
+        break;
+      case 'challenge_2':
+        setGameState('outro_video');
+        break;
+      case 'outro_video':
+        setGameState('level_complete');
+        break;
+      case 'level_complete':
+        // Avanzar al siguiente nivel o finalizar
+        if (currentLevelIndex < gameLevels.length - 1) {
+          setCurrentLevelIndex(prev => prev + 1);
+          setGameState('intro_video');
+          setUsedHints([]);
+          setTimeLeft(difficultySettings[difficulty].timeLimit);
+        } else {
+          setGameState('final_video');
+        }
+        break;
+      case 'final_video':
+        setGameState('game_complete');
+        break;
+      case 'game_complete':
+        // Juego completado
+        const totalTime = Date.now() - startTime;
+        onGameComplete({
+          totalTime,
+          hintsUsed: totalHintsUsed,
+          difficulty
+        });
+        break;
+    }
+  };
+
   // Manejar éxito de consulta SQL
   const handleQuerySuccess = () => {
     toast({
@@ -67,35 +129,13 @@ export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
       variant: "default"
     });
 
-    // Avanzar al siguiente reto o nivel
+    // Resetear temporizador para el siguiente reto/video
+    setTimeLeft(difficultySettings[difficulty].timeLimit);
+    setUsedHints([]);
+
     setTimeout(() => {
-      if (currentChallengeIndex < currentLevel.challenges.length - 1) {
-        // Siguiente reto en el mismo nivel
-        setCurrentChallengeIndex(prev => prev + 1);
-        setUsedHints([]); // Limpiar pistas para el nuevo reto
-        // Resetear temporizador para el nuevo reto
-        setTimeLeft(difficultySettings[difficulty].timeLimit);
-      } else if (currentLevelIndex < gameLevels.length - 1) {
-        // Siguiente nivel con transición animada
-        const newLevel = gameLevels[currentLevelIndex + 1];
-        setNextLevel(newLevel);
-        setShowLevelTransition(true);
-        
-        toast({
-          title: `¡Nivel ${currentLevelIndex + 1} completado!`,
-          description: `Preparando ${newLevel.name}...`,
-          variant: "default"
-        });
-      } else {
-        // Juego completado
-        const totalTime = Date.now() - startTime;
-        onGameComplete({
-          totalTime,
-          hintsUsed: totalHintsUsed,
-          difficulty
-        });
-      }
-    }, 2000);
+      advanceGameState();
+    }, 1500);
   };
 
   // Manejar error de consulta SQL
@@ -107,62 +147,88 @@ export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
     });
   };
 
-  const handleLevelTransitionComplete = () => {
-    if (nextLevel) {
-      setCurrentLevelIndex(prev => prev + 1);
-      setCurrentChallengeIndex(0);
-      setUsedHints([]);
-      setTimeLeft(difficultySettings[difficulty].timeLimit);
-      setShowLevelTransition(false);
-      setNextLevel(null);
+  // Obtener video actual según el estado
+  const getCurrentVideo = () => {
+    switch (gameState) {
+      case 'intro_video':
+        return {
+          src: currentLevel.videos.intro,
+          title: `${currentLevel.name} - Introducción`
+        };
+      case 'inter_video':
+        return {
+          src: currentLevel.videos.between,
+          title: `${currentLevel.name} - Intermedio`
+        };
+      case 'outro_video':
+        return {
+          src: currentLevel.videos.outro,
+          title: `${currentLevel.name} - Final`
+        };
+      case 'final_video':
+        return {
+          src: finalGameVideo,
+          title: "ECO - Final del Juego"
+        };
+      default:
+        return null;
     }
   };
 
+  const currentVideo = getCurrentVideo();
+  const isVideoState = ['intro_video', 'inter_video', 'outro_video', 'final_video'].includes(gameState);
+  const isChallengeState = ['challenge_1', 'challenge_2'].includes(gameState);
+  const challengeNumber = gameState === 'challenge_1' ? 1 : 2;
+
   return (
-    <div className="game-container min-h-screen">
-      {/* Header del juego */}
-      <GameHeader 
-        currentLevel={currentLevelIndex + 1}
-        totalLevels={gameLevels.length}
-        scenarioName={currentLevel.name}
+    <div className="h-screen flex overflow-hidden">
+      {/* Columna principal - Escenario + Videos */}
+      <main className="flex-1 relative overflow-hidden">
+        {/* Escenario de fondo permanente */}
+        <ScenarioDisplay level={currentLevel} />
+        
+        {/* Video player superpuesto cuando corresponde */}
+        {isVideoState && currentVideo && (
+          <div className="absolute top-8 left-8 right-8 z-10">
+            <VideoPlayer
+              videoSrc={currentVideo.src}
+              title={currentVideo.title}
+              onVideoEnd={advanceGameState}
+            />
+          </div>
+        )}
+      </main>
+
+      {/* Sidebar con scroll independiente */}
+      <aside className="w-80 h-screen overflow-y-auto border-l border-border/30 bg-background/95 backdrop-blur-sm">
+        <div className="p-6">
+          <Sidebar
+            currentLevel={currentLevel}
+            currentChallenge={currentChallenge}
+            challengeIndex={challengeNumber - 1}
+            timeLeft={timeLeft}
+            onTimeUp={handleTimeUp}
+            isTimerActive={isTimerActive}
+            usedHints={usedHints}
+            onUseHint={handleUseHint}
+            difficulty={difficulty}
+          />
+        </div>
+      </aside>
+
+      {/* Overlay de reto SQL (pantalla completa) */}
+      <ChallengeOverlay
+        isOpen={isChallengeState}
+        challenge={currentChallenge}
+        challengeNumber={challengeNumber}
+        onSolve={handleQuerySuccess}
+        onError={handleQueryError}
       />
 
-      <div className="flex gap-6 flex-1">
-        {/* Contenido principal - Expandido */}
-        <main className="flex-1 space-y-6 max-w-none">
-          {/* Display del escenario */}
-          <ScenarioDisplay 
-            level={currentLevel}
-            challenge={currentChallenge}
-          />
-
-          {/* Consola SQL */}
-          <SQLConsole
-            expectedQuery={currentChallenge.expectedQuery}
-            tableName={currentChallenge.table}
-            onQuerySuccess={handleQuerySuccess}
-            onQueryError={handleQueryError}
-          />
-        </main>
-
-        {/* Sidebar */}
-        <Sidebar
-          currentLevel={currentLevel}
-          currentChallenge={currentChallenge}
-          challengeIndex={currentChallengeIndex}
-          timeLeft={timeLeft}
-          onTimeUp={handleTimeUp}
-          isTimerActive={isTimerActive}
-          usedHints={usedHints}
-          onUseHint={handleUseHint}
-          difficulty={difficulty}
-        />
-      </div>
-
       {/* Efectos ambientales */}
-      <div className="fixed inset-0 pointer-events-none">
+      <div className="fixed inset-0 pointer-events-none z-0">
         <div className="floating-particles">
-          {Array.from({ length: 8 }).map((_, i) => (
+          {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
               className="absolute w-1 h-1 bg-primary/20 rounded-full animate-float"
@@ -176,14 +242,6 @@ export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
           ))}
         </div>
       </div>
-
-      {/* Transición de nivel */}
-      {showLevelTransition && nextLevel && (
-        <LevelTransition 
-          newLevel={nextLevel}
-          onTransitionComplete={handleLevelTransitionComplete}
-        />
-      )}
     </div>
   );
 }
