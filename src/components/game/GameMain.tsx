@@ -18,7 +18,6 @@ type GameState =
   | 'inter_video'
   | 'challenge_2'
   | 'outro_video'
-  | 'level_complete'
   | 'final_video'
   | 'game_complete';
 
@@ -93,16 +92,17 @@ export function GameMain({ onGameComplete, difficulty }: GameMainProps) {
         setGameState('outro_video');
         break;
       case 'outro_video':
-        setGameState('level_complete');
-        break;
-      case 'level_complete':
-        // Avanzar al siguiente nivel o finalizar
+        // Avanzar al siguiente nivel o finalizar automáticamente
         if (currentLevelIndex < gameLevels.length - 1) {
-          setCurrentLevelIndex(prev => prev + 1);
-          setGameState('intro_video');
-          setUsedHints([]);
-          setTimeLeft(difficultySettings[difficulty].timeLimit);
+          // Hay otro nivel - avanzar
+          setTimeout(() => {
+            setCurrentLevelIndex(prev => prev + 1);
+            setGameState('intro_video');
+            setUsedHints([]);
+            setTimeLeft(difficultySettings[difficulty].timeLimit);
+          }, 1000); // Pequeña pausa para transición suave
         } else {
+          // Era el último nivel - ir al video final
           setGameState('final_video');
         }
         break;
